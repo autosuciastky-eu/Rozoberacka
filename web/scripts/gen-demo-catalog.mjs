@@ -29,6 +29,13 @@ for (const c of categories) if (c.vtypes?.includes("osobne") && !c.vtypes.includ
   const m = v29.match(/values \('vet', '([^']+)', (\d+)/); categories.push({ id: "vet", name: m[1], sort: Number(m[2]), vtypes: ["veterany"] });
   for (const x of v29.matchAll(/\('vet', '([^']+)', (\d+)\)/g)) subcategories.push({ id: subcategories.length + 1, categoryId: "vet", name: x[1], sort: Number(x[2]) }); }
 
+// 42_kontrola_kategorii.sql: zdvojené podkategórie zmazané, niektoré premenované, Karoséria nie pre motorky
+{ const s42 = readFileSync(join(root, "supabase", "42_kontrola_kategorii.sql"), "utf8");
+  const del = s42.slice(s42.indexOf("delete from public.subcategories"), s42.indexOf(") d(cat, name)"));
+  for (const x of del.matchAll(/\('([a-z]+)',\s*'([^']+)'\)/g)) { const i = subcategories.findIndex((s) => s.categoryId === x[1] && s.name === x[2]); if (i >= 0) subcategories.splice(i, 1); }
+  for (const x of s42.matchAll(/update public\.subcategories set name = '([^']+)' where category_id = '([a-z]+)' and name = '([^']+)'/g)) { const s = subcategories.find((y) => y.categoryId === x[2] && y.name === x[3]); if (s) s.name = x[1]; }
+  for (const x of s42.matchAll(/update public\.categories set vtypes = '\{([^}]*)\}'\s+where id = '([a-z]+)'/g)) { const c = categories.find((y) => y.id === x[2]); if (c) c.vtypes = x[1].split(","); } }
+
 const brands = [];
 const models = [];
 const engines = [];
@@ -70,6 +77,6 @@ for (const line of cat.split("\n")) {
   }
 }
 
-const out = { source: "supabase/02 + 18 + 21 + 29 (kategórie), 03 + 09 + 16 + 17 + 20 + 30 (katalóg)", categories, subcategories, brands, models, engines };
+const out = { source: "supabase/02 + 18 + 21 + 29 + 42 (kategórie), 03 + 09 + 16 + 17 + 20 + 30 (katalóg)", categories, subcategories, brands, models, engines };
 writeFileSync(join(root, "web", "lib", "demo", "catalog.json"), JSON.stringify(out, null, 1) + "\n");
 console.log(`kategórie ${categories.length}, podkategórie ${subcategories.length}, značky ${brands.length}, modely ${models.length}, motorizácie ${engines.length}`);

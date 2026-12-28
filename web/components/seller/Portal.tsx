@@ -21,7 +21,7 @@ import {
 } from "@/lib/seller";
 import ListingForm from "./ListingForm";
 import Donors from "./Donors";
-import CityInput from "./CityInput";
+import CityInput, { cityCanon, cityOk, useObce } from "./CityInput";
 import Cars from "./Cars";
 import Requests from "./Requests";
 import CsvImport from "./CsvImport";
@@ -384,16 +384,18 @@ function ProfileTab({ prof, cat, items, onSave, onPw }: { prof: Profile; cat: Ca
   const firm = p.type === "Firma";
   const set = (k: keyof Profile) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setP({ ...p, [k]: e.target.value });
   const [bad, setBad] = useState("");
+  const obce = useObce();
   const fail = (m: string, k: string) => { setErr(m); setBad(k); setTimeout(() => document.getElementById("pf-" + k)?.focus(), 0); };
   const fe = (k: string) => bad === k && err ? <small className="f-err" role="alert">{err}</small> : null;
   async function save(e: React.FormEvent) {
     e.preventDefault(); setErr(""); setBad("");
     if (p.name.trim().length < 2) return fail(firm ? "Zadajte obchodné meno (presne ako v obchodnom alebo živnostenskom registri)." : "Zadajte svoje meno.", "name");
+    if (p.city?.trim() && !cityOk(obce, p.city)) return fail("Vyberte mesto alebo obec zo zoznamu (začnite písať a kliknite na návrh).", "city");
     if (p.phone && p.phone.replace(/\D/g, "").length < 9) return fail("Telefón musí mať aspoň 9 číslic.", "phone");
     if (firm && icoError(p.ico)) return fail(icoError(p.ico)!, "ico");
     if (firm && p.address.trim().length < 5) return fail("Zadajte sídlo alebo miesto podnikania (ulica, číslo, PSČ, obec).", "address");
     if (p.type !== prof.type && !decl) return setErr("Potvrďte vyhlásenie o zmene spôsobu predaja.");
-    setBusy(true); try { await onSave(p); setDecl(false); } catch (x) { setErr(skError(x)); } finally { setBusy(false); }
+    setBusy(true); try { await onSave({ ...p, city: p.city?.trim() ? cityCanon(obce, p.city) : "" }); setDecl(false); } catch (x) { setErr(skError(x)); } finally { setBusy(false); }
   }
   return (
     <div>
@@ -407,7 +409,7 @@ function ProfileTab({ prof, cat, items, onSave, onPw }: { prof: Profile; cat: Ca
             <span><b>Ako súkromná osoba</b><small>Príležitostný predaj, nie v rámci podnikania. Kupujúci uvidí poučenie, že sa nepoužijú predpisy na ochranu spotrebiteľa. Zodpovedáte za vady, na ktoré kupujúceho neupozorníte.</small></span></label>
         </fieldset>
         <label className={bad === "name" ? "bad" : ""}><span>{firm ? "Obchodné meno" : "Meno (zobrazí sa kupujúcim)"} <em className="req">*</em></span><input id="pf-name" aria-invalid={bad === "name"} value={p.name} onChange={set("name")} maxLength={120} required />{fe("name")}</label>
-        <label>Mesto alebo obec (predvyplní sa do inzerátov)<CityInput id="pf-city" value={p.city || ""} onChange={(x) => setP({ ...p, city: x })} /></label>
+        <label className={bad === "city" ? "bad" : ""}>Mesto alebo obec (predvyplní sa do inzerátov)<CityInput id="pf-city" value={p.city || ""} invalid={bad === "city"} onChange={(x) => setP({ ...p, city: x })} />{fe("city")}</label>
         {firm && <label className={bad === "ico" ? "bad" : ""}><span>IČO <em className="req">*</em></span><input id="pf-ico" aria-invalid={bad === "ico"} value={p.ico} onChange={set("ico")} inputMode="numeric" maxLength={11} placeholder="12345678" required />{fe("ico")}</label>}
         {firm && <label className={bad === "address" ? "bad" : ""}><span>Sídlo / miesto podnikania <em className="req">*</em></span><input id="pf-address" aria-invalid={bad === "address"} value={p.address} onChange={set("address")} maxLength={200} placeholder="Ulica 1, 900 01 Mesto" required />{fe("address")}</label>}
         <label className={bad === "phone" ? "bad" : ""}>Telefón (predvyplní sa do inzerátov)<input id="pf-phone" aria-invalid={bad === "phone"} value={p.phone} onChange={set("phone")} inputMode="tel" />{fe("phone")}</label>

@@ -98,6 +98,7 @@ export default function FromPhotos({ uid, cat, prof, onDone }: { uid: string; ca
     const e: string[] = [];
     if (p.name.trim().length < 3) e.push("názov");
     if (!p.cat) e.push("kategória");
+    else if (!cats.some((c) => c.id === p.cat)) e.push("kategória (nie je pre tento druh vozidla)");   // napr. po zmene druhu vozidla
     if (!oemOptional(p.cat, vt) && oemLen(p.oem) < 4) e.push("číslo dielu");
     if (!(Number(p.price.replace(",", ".")) > 0)) e.push("cena");
     if (description(p).length < 20) e.push("popis (aspoň 20 znakov)");

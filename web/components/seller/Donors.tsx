@@ -22,9 +22,9 @@ const CAR_COMMON: Common = [
   ["Piate dvere / veko kufra", "kar", "Veká a piate dvere"],
   ["Motor kompletný", "motor", "Motory kompletné"], ["Turbodúchadlo", "motor", "Turbodúchadlá"], ["Riadiaca jednotka motora", "motor", "Riadiace jednotky motora"],
   ["Vstrekovače (sada)", "motor", "Vstrekovače"], ["Prevodovka", "pr", "Manuálne prevodovky"],
-  ["Alternátor", "el", "Alternátory"], ["Štartér", "el", "Štartéry"], ["Prístrojový panel (budíky)", "el", "Prístrojové panely"], ["Rádio / navigácia", "el", "Rádiá a navigácie"],
+  ["Alternátor", "el", "Alternátory"], ["Štartér", "el", "Štartéry"], ["Prístrojový panel (budíky)", "el", "Prístrojové panely"], ["Rádio / navigácia", "mm", "Rádiá a autorádiá"],
   ["Chladič vody", "chl", "Chladiče"], ["Kompresor klimatizácie", "chl", "Kompresory klimatizácie"],
-  ["Volant", "int", "Volanty a airbagy"], ["Sedadlo vodiča", "int", "Sedadlá"], ["Disky hliníkové (sada)", "kol", "Disky hliníkové"],
+  ["Volant", "int", "Volanty"], ["Sedadlo vodiča", "int", "Sedadlá"], ["Disky hliníkové (sada)", "kol", "Disky hliníkové"],
   ["Airbag vodiča", "bez", "Airbagy vodiča"], ["Riadiaca jednotka airbagov", "bez", "Riadiace jednotky airbagov"],
 ];
 const TRUCK_COMMON: Common = [
@@ -40,10 +40,10 @@ const TRUCK_COMMON: Common = [
   ["Sedadlo vodiča", "int", "Sedadlá"], ["Disky (sada)", "kol", "Disky oceľové"],
 ];
 const LORRY_EXTRA: Common = [["Hydraulická ruka", "nad", "Hydraulické ruky a žeriavy"], ["Točnica", "nad", "Točnice a ťažné zariadenia"], ["Sklápacia nadstavba", "nad", "Sklápače a valníky"]];
-const BUS_EXTRA: Common = [["Dvere s ovládaním", "bus", "Dvere a ovládanie dverí"], ["Sedadlá pre cestujúcich", "bus", "Sedadlá pre cestujúcich"], ["Klimatizácia autobusu", "bus", "Klimatizácia autobusu"], ["Informačný panel", "bus", "Informačné panely"]];
+const BUS_EXTRA: Common = [["Dvere s ovládaním", "bus", "Dvere a ovládanie dverí"], ["Sedadlá pre cestujúcich", "bin", "Sedadlá cestujúcich"], ["Klimatizácia autobusu", "bus", "Klimatizácia autobusu"], ["Informačný panel", "bus", "Informačné panely"]];
 const MOTO_COMMON: Common = [
   ["Motor kompletný", "motor", "Motory kompletné"], ["Riadiaca jednotka motora", "motor", "Riadiace jednotky motora"], ["Rám", "mrm", "Rámy"],
-  ["Kapotáž (sada)", "mrm", "Kapotáže a plasty"], ["Nádrž", "mrm", "Nádrže"], ["Sedlo", "mrm", "Sedlá"], ["Predný blatník", "mrm", "Blatníky"], ["Plexi štít", "mrm", "Plexi a štíty"],
+  ["Kapotáž (sada)", "mrm", "Kapotáže a plasty"], ["Nádrž", "pal", "Nádrže"], ["Sedlo", "mrm", "Sedlá"], ["Predný blatník", "mrm", "Blatníky"], ["Plexi štít", "mrm", "Plexi a štíty"],
   ["Predná vidlica", "mvi", "Predné vidlice"], ["Zadný tlmič", "mvi", "Zadné tlmiče"], ["Kyvná vidlica", "mvi", "Kyvné vidlice"],
   ["Riadidlá", "mri", "Riadidlá"], ["Tachometer / prístroje", "mri", "Prístroje a tachometre"], ["Zrkadlo ľavé", "mri", "Zrkadlá", "Ľavá"], ["Zrkadlo pravé", "mri", "Zrkadlá", "Pravá"],
   ["Predné svetlo", "sv", "Predné svetlá"], ["Zadné svetlo", "sv", "Zadné svetlá"], ["Smerovky (sada)", "sv", "Smerovky"],

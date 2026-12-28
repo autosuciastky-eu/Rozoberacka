@@ -8,6 +8,7 @@ import { sampleCsvHref, sampleXmlHref } from "@/lib/importSamples";
 import { importMany, type ListingInput, type Profile, cleanOemAlt } from "@/lib/seller";
 import { baseName, byExactName, groupByKey, isPhoto, keyOf, MAX_PHOTOS, sortPhotos, splitNames } from "@/lib/bulkPhotos";
 import { splitPhotoFiles, tooBigMsg } from "@/lib/photos";
+import { cityCanon, cityOk, useObce } from "./CityInput";
 
 const MAX = 500;
 const REQ = ["nazov", "cena", "kategoria"];
@@ -79,6 +80,7 @@ type Pre = { row: number; name: string; ok: boolean; errors: string[]; warns: st
 type Match = { files: File[]; missing: string[]; how: "" | "stĺpec fotky" | "číslo dielu"; cut: number; dupOem: boolean };
 
 export default function CsvImport({ uid, cat, prof, onDone }: { uid: string; cat: Catalog; prof: Profile | null; onDone: (n: number) => void }) {
+  const obce = useObce();
   const [pre, setPre] = useState<Pre[] | null>(null);
   const [head, setHead] = useState("");
   const [busy, setBusy] = useState(false), [res, setRes] = useState<string[]>([]);
@@ -144,6 +146,10 @@ export default function CsvImport({ uid, cat, prof, onDone }: { uid: string; cat
       if (model && g("motorizacia") && !engine) warns.push("motorizácia nenájdená – pasuje na všetky");
       const c = cat.categories.find((x) => norm(x.name) === norm(g("kategoria")) || x.id === norm(g("kategoria")));
       if (!c) errors.push(`kategória „${g("kategoria")}“ neexistuje`);
+      const vt = model?.vehicleType || (VEHICLE_TYPES.find((t) => norm(t.name) === norm(g("druh")) || t.id === norm(g("druh")))?.id);
+      if (c?.vtypes?.length && vt && !c.vtypes.includes(vt)) errors.push(`kategória „${c.name}“ nie je pre ${VEHICLE_TYPES.find((t) => t.id === vt)?.name.toLowerCase()}`);
+      if (brand && !model && univ && !g("model")) warns.push(`značka ${brand.name} bez modelu sa neuloží – diel bude pre všetky vozidlá (pri značke treba aj model)`);
+      if (model && g("rocnik") && (parseInt(g("rocnik"), 10) < model.yearFrom - 1 || parseInt(g("rocnik"), 10) > (model.yearTo ?? new Date().getFullYear()) + 1)) warns.push(`ročník ${g("rocnik")} je mimo rokov výroby modelu ${model.name} (${model.yearFrom}–${model.yearTo ?? ""}) – skontrolujte`);
       const sub = c && g("podkategoria") ? cat.subcategories.find((s) => s.categoryId === c.id && norm(s.name) === norm(g("podkategoria"))) : undefined;
       if (c && g("podkategoria") && !sub) warns.push("podkategória nenájdená");
       const oem = g("oem"); if ((!(univ || model?.vehicleType === "veterany") || oem) && oem.replace(/[^A-Za-z0-9]/g, "").length < 4) errors.push("číslo dielu (OEM) má menej ako 4 znaky");
@@ -158,7 +164,10 @@ export default function CsvImport({ uid, cat, prof, onDone }: { uid: string; cat
       if (firm && warranty === "Bez záruky") { warranty = "12 mesiacov"; warns.push("firma: záruka nastavená na 12 mesiacov (zákon)"); }
       if (g("zaruka") && !["Bez záruky", "12 mesiacov", "24 mesiacov"].some((x) => norm(x) === norm(g("zaruka")))) warns.push(`záruka „${g("zaruka")}“ nerozpoznaná – nastavená ${warranty}`);
       const description = g("popis"); if (description.length < 20) errors.push("popis má menej ako 20 znakov");
-      const city = g("mesto") || prof?.city || ""; if (city.length < 2) errors.push("chýba mesto (stĺpec mesto alebo profil)");
+      const city0 = g("mesto") || prof?.city || "";
+      if (city0.trim().length < 2) errors.push("chýba mesto (stĺpec mesto alebo profil)");
+      else if (!cityOk(obce, city0)) errors.push(`mesto „${city0}“ nie je v zozname miest a obcí SR – napíšte celý názov (napr. Spišská Nová Ves)`);
+      const city = cityCanon(obce, city0);
       const phone = g("telefon") || prof?.phone || ""; if (phone.replace(/\D/g, "").length < 9) errors.push("chýba telefón (stĺpec telefon alebo profil)");
       const fits: ListingInput["fits"] = [];
       for (const part of g("pasuje").split(/[|]/).map((s) => s.trim()).filter(Boolean)) {
@@ -188,7 +197,7 @@ export default function CsvImport({ uid, cat, prof, onDone }: { uid: string; cat
       return {
         row: k + 2, name: name || "(bez názvu)", ok, errors, warns, photoNames: splitNames(g("fotky")), oemKey: keyOf(oem),
         data: ok ? { name, brandId: model ? brand!.id : 0, modelId: model?.id ?? 0, engineId: engine?.id ?? null, year: model ? year : 0,
-          vtype: (VEHICLE_TYPES.find((t) => norm(t.name) === norm(g("druh")) || t.id === norm(g("druh")))?.id) ?? null, categoryId: c!.id, subcategoryId: sub?.id ?? null,
+          vtype: vt ?? null, categoryId: c!.id, subcategoryId: sub?.id ?? null,
           oem, oemAlt: cleanOemAlt(g("nahradne_cisla"), oem), partMaker: g("vyrobca"), price, city, condition, description, warranty, shipping: "Len osobný odber", phone,
           side, gearbox: "", km: Number.isFinite(km) ? km : null, tested: yes(g("odskusany")), returns14: yes(g("vratenie")), fits, specs, donorId: null } : undefined,
       };

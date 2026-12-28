@@ -259,8 +259,11 @@ async function uploadPhoto(c: SupabaseClient, uid: string, lid: number, file: Fi
 export async function saveListing(uid: string, id: number | null, x: ListingInput, photos: PhotoItem[], oldPaths: string[]): Promise<number> {
   const c = sellerClient();
   let lid = id;
+  const isNew = lid == null;
   if (lid == null) {
-    const r = await c.from("listings").insert({ seller_id: uid, ...dbRow(x) }).select("id").single();
+    // Nový inzerát vznikne najprv pozastavený – kupujúci ho uvidí až s hotovými fotkami. Ak niečo zlyhá, celý sa zmaže
+    // (predtým ostal verejný inzerát bez fotky a ďalšie kliknutie na „Zverejniť“ vytvorilo druhý rovnaký).
+    const r = await c.from("listings").insert({ seller_id: uid, ...dbRow(x), status: "paused" }).select("id").single();
     if (r.error) throw new Error(skError(r.error));
     lid = Number(r.data.id);
   } else {
@@ -270,6 +273,28 @@ export async function saveListing(uid: string, id: number | null, x: ListingInpu
     if (r.error) throw new Error(skError(r.error));
   }
   const id2 = lid;
+  const uploaded: string[] = [];
+  try {
+    const paths = await saveParts(c, uid, id2, x, photos, oldPaths, uploaded);
+    // nový inzerát: s fotkou sa zverejní, bez fotky (import, kópia) ostane pozastavený
+    if (isNew && paths.length) {
+      const st = await c.from("listings").update({ status: "active" }).eq("id", id2);
+      if (st.error) throw new Error(skError(st.error));
+    }
+  } catch (e) {
+    if (isNew) {
+      if (uploaded.length) await c.storage.from(PHOTO_BUCKET).remove(uploaded.flatMap(filesOf));
+      await c.from("listings").delete().eq("id", id2);
+    }
+    throw e;
+  }
+  refreshPublic([id2]);
+  return id2;
+}
+
+/** Telefón, „pasuje aj na“ a fotky inzerátu; vráti cesty fotiek v poradí. Nahraté cesty pridáva do `uploaded`. */
+async function saveParts(c: SupabaseClient, uid: string, id2: number, x: ListingInput, photos: PhotoItem[], oldPaths: string[], uploaded: string[]): Promise<string[]> {
+  const lid = id2;
   // telefón, „pasuje aj na“ a fotky sa ukladajú naraz (predtým po jednom – ukladanie trvalo dlho)
   const side = (async () => {
     const ct = await c.from("listing_contacts").upsert({ listing_id: id2, phone: x.phone.trim() });
@@ -284,7 +309,7 @@ export async function saveListing(uid: string, id: number | null, x: ListingInpu
   // fotky: nahrať nové (po 3 naraz), zmazať odstránené, zapísať poradie
   const items = photos.filter((p) => p.path || p.file);
   const [paths] = await Promise.all([
-    limitAll(items.map((p, k) => () => (p.path ? Promise.resolve(p.path) : uploadPhoto(c, uid, id2, p.file!, k))), 3),
+    limitAll(items.map((p, k) => async () => { if (p.path) return p.path; const u = await uploadPhoto(c, uid, id2, p.file!, k); uploaded.push(u); return u; }), 3),
     side,
   ]);
   const gone = oldPaths.filter((p) => !paths.includes(p));
@@ -295,8 +320,7 @@ export async function saveListing(uid: string, id: number | null, x: ListingInpu
     const ip = await c.from("listing_photos").insert(paths.map((path, position) => ({ listing_id: lid, path, position })));
     if (ip.error) throw new Error(skError(ip.error));
   }
-  refreshPublic([lid]);
-  return lid;
+  return paths;
 }
 
 export async function setStatus(ids: number[], status: Status) {
@@ -327,9 +351,7 @@ export async function deleteListings(items: MyListing[]) {
 /** Kópia inzerátu bez fotiek (fotky sa pridajú pri úprave). */
 export async function duplicate(uid: string, l: MyListing): Promise<number> {
   const x: ListingInput = { ...l };
-  const id = await saveListing(uid, null, x, [], []);
-  await setStatus([id], "paused"); // kópia bez fotiek sa kupujúcim neukáže, kým ju predajca nedoplní
-  return id;
+  return saveListing(uid, null, x, [], []);   // kópia bez fotiek ostane pozastavená, kým ju predajca nedoplní
 }
 
 // ---------- IMPORT ----------
@@ -339,8 +361,8 @@ export async function importMany(uid: string, rows: { row: number; data: Listing
   for (let k = 0; k < rows.length; k++) {
     const r = rows[k];
     try {
-      const id = await saveListing(uid, null, r.data, r.files.map((file) => ({ file, url: "" })), []);
-      if (!r.files.length) await setStatus([id], "paused"); else active++;
+      await saveListing(uid, null, r.data, r.files.map((file) => ({ file, url: "" })), []);
+      if (r.files.length) active++;   // bez fotky ostane pozastavený (saveListing)
       ok++;
     } catch (e) { errors.push(`Riadok ${r.row}: ${skError(e)}`); }
     onProgress?.(k + 1);
@@ -449,14 +471,13 @@ export async function deleteDonor(id: number) {
   const { error } = await sellerClient().from("donor_cars").delete().eq("id", id);
   if (error) throw new Error(skError(error));
 }
-/** Viac dielov z jedného auta naraz. Vzniknú pozastavené (bez fotiek) – predajca doplní fotky a aktivuje. */
 /** Diely z auta na diely: s fotkou sa hneď zverejnia, bez fotky ostanú pozastavené (fotky sa dajú doplniť neskôr). */
 export async function createFromDonor(uid: string, rows: { input: ListingInput; files: File[] }[], onProgress?: (n: number) => void): Promise<{ ok: number; active: number; errors: string[] }> {
   const errors: string[] = []; let ok = 0, active = 0, k = 0;
   for (const { input: x, files } of rows) {
     try {
-      const id = await saveListing(uid, null, x, files.slice(0, 8).map((file) => ({ file, url: "" })), []);
-      if (files.length) active++; else await setStatus([id], "paused");
+      await saveListing(uid, null, x, files.slice(0, 8).map((file) => ({ file, url: "" })), []);
+      if (files.length) active++;   // bez fotky ostane pozastavený (saveListing)
       ok++;
     } catch (e) { errors.push(`${x.name}: ${skError(e)}`); }
     onProgress?.(++k);

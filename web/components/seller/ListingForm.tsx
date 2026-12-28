@@ -70,7 +70,11 @@ export default function ListingForm({ uid, cat, prof, edit, donor, onSaved, whee
   const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => { setV((o) => ({ ...o, [k]: val })); };
 
   const vtOf = (m: { vehicleType?: VehicleType }) => m.vehicleType || "osobne";
-  const vtModels = cat.models.filter((m) => vtOf(m) === vt);
+  const subName0 = cat.subcategories.find((x) => x.id === v.subcategoryId)?.name;
+  // Pneumatiky a disky: druh vozidla sa nepýta – určí ho podkategória (nákladné/motorky), inak osobné autá.
+  const wheelVt: VehicleType = subName0 === "Pneumatiky nákladné a autobusové" ? "nakladne" : subName0 === "Pneumatiky na motorky" ? "motorky" : "osobne";
+  const vtEff: VehicleType = wheelMode ? wheelVt : vt;
+  const vtModels = cat.models.filter((m) => vtOf(m) === vtEff);
   const vtBrands = useMemo(() => { const ids = new Set(vtModels.map((m) => m.brandId)); return cat.brands.filter((b) => ids.has(b.id)); }, [vtModels, cat.brands]);
   const vtCats = cat.categories.filter((c) => c.id !== WHEEL_CAT && (!c.vtypes?.length || c.vtypes.includes(vt)));
   const models = vtModels.filter((m) => m.brandId === v.brandId);
@@ -104,7 +108,7 @@ export default function ListingForm({ uid, cat, prof, edit, donor, onSaved, whee
     if (v.name.trim().length < 3) b.add("name");
     if (!v.categoryId) b.add("cat");
     const univ = isUniversal(v.categoryId);   // pneumatiky, výbava jazdca, príslušenstvo, iné: auto a číslo dielu nepovinné
-    if ((!oemOptional(v.categoryId, vt) || v.oem.trim()) && v.oem.replace(/[^A-Za-z0-9]/g, "").length < 4) b.add("oem");
+    if ((!oemOptional(v.categoryId, vtEff) || v.oem.trim()) && v.oem.replace(/[^A-Za-z0-9]/g, "").length < 4) b.add("oem");
     if (wheel && !v.subcategoryId) b.add(wsel === "pneu" || wsel === "disk" ? "specs" : "sub");
     if (wheel && specBad.length) b.add("specs");
     if (!univ || v.brandId) {
@@ -145,7 +149,7 @@ export default function ListingForm({ uid, cat, prof, edit, donor, onSaved, whee
       subcategoryId: v.subcategoryId, oem: v.oem, oemAlt: cleanOemAlt(v.oemAlt, v.oem), partMaker: v.partMaker, price: Math.round(Number(v.price.replace(",", ".")) * 100) / 100,
       city: cityCanon(obce, v.city), condition: v.condition as Condition, description: v.description, warranty: v.warranty, shipping: v.shipping,
       phone: v.phone, km: isUniversal(v.categoryId) ? null : v.km ? Math.max(0, parseInt(v.km.replace(/\D/g, ""), 10) || 0) : null,
-      vtype: wheelMode ? (subName === "Pneumatiky nákladné a autobusové" ? "nakladne" : subName === "Pneumatiky na motorky" ? "motorky" : "osobne") : vt, tested: wheel ? false : v.tested, returns14: v.returns14, fits,
+      vtype: vtEff, tested: wheel ? false : v.tested, returns14: v.returns14, fits,
       specs: kind ? Object.fromEntries(WHEEL_KEYS[kind].filter((k) => specs[k]).map((k) => [k, specs[k]])) : {},
       side: isUniversal(v.categoryId) ? "" : v.side, gearbox: isUniversal(v.categoryId) ? "" : v.gearbox, donorId: edit ? edit.donorId : donor?.id ?? null,
     };

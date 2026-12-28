@@ -1,5 +1,5 @@
 {
- "source": "supabase/02 + 18 + 21 + 29 (kategórie), 03 + 09 + 16 + 17 + 20 + 30 (katalóg)",
+ "source": "supabase/02 + 18 + 21 + 29 + 42 (kategórie), 03 + 09 + 16 + 17 + 20 + 30 (katalóg)",
  "categories": [
   {
    "id": "motor",
@@ -17,7 +17,13 @@
    "id": "kar",
    "name": "Karoséria",
    "sort": 1,
-   "vtypes": null
+   "vtypes": [
+    "osobne",
+    "veterany",
+    "dodavky",
+    "nakladne",
+    "autobusy"
+   ]
   },
   {
    "id": "sv",
@@ -435,12 +441,6 @@
    "sort": 4
   },
   {
-   "id": 30,
-   "categoryId": "el",
-   "name": "Rádiá a navigácie",
-   "sort": 5
-  },
-  {
    "id": 31,
    "categoryId": "el",
    "name": "Káblové zväzky",
@@ -557,7 +557,7 @@
   {
    "id": 50,
    "categoryId": "int",
-   "name": "Volanty a airbagy",
+   "name": "Volanty",
    "sort": 2
   },
   {
@@ -571,12 +571,6 @@
    "categoryId": "int",
    "name": "Čalúnenie a výplne",
    "sort": 4
-  },
-  {
-   "id": 53,
-   "categoryId": "int",
-   "name": "Pásy",
-   "sort": 5
   },
   {
    "id": 54,
@@ -1545,18 +1539,6 @@
    "sort": 27
   },
   {
-   "id": 215,
-   "categoryId": "vyb",
-   "name": "Ťažné zariadenia",
-   "sort": 20
-  },
-  {
-   "id": 216,
-   "categoryId": "vyb",
-   "name": "Strešné nosiče a boxy",
-   "sort": 21
-  },
-  {
    "id": 217,
    "categoryId": "vyb",
    "name": "Koberce a vane do kufra",
@@ -1565,7 +1547,7 @@
   {
    "id": 218,
    "categoryId": "vyb",
-   "name": "Rezervné kolesá a náradie",
+   "name": "Náradie, zdviháky a kľúče na kolesá",
    "sort": 23
   },
   {
@@ -1573,12 +1555,6 @@
    "categoryId": "vyb",
    "name": "Kryty a plachty",
    "sort": 24
-  },
-  {
-   "id": 220,
-   "categoryId": "vyb",
-   "name": "Držiaky bicyklov",
-   "sort": 25
   },
   {
    "id": 221,
@@ -1647,12 +1623,6 @@
    "sort": 20
   },
   {
-   "id": 232,
-   "categoryId": "bus",
-   "name": "Sedadlá pre cestujúcich",
-   "sort": 21
-  },
-  {
    "id": 233,
    "categoryId": "bus",
    "name": "Okná a poklopy",
@@ -1695,12 +1665,6 @@
    "sort": 21
   },
   {
-   "id": 240,
-   "categoryId": "mrm",
-   "name": "Nádrže",
-   "sort": 22
-  },
-  {
    "id": 241,
    "categoryId": "mrm",
    "name": "Sedlá",
@@ -1723,12 +1687,6 @@
    "categoryId": "mrm",
    "name": "Stupačky",
    "sort": 26
-  },
-  {
-   "id": 245,
-   "categoryId": "mrm",
-   "name": "Kufre a nosiče",
-   "sort": 27
   },
   {
    "id": 246,
@@ -2009,7 +1967,7 @@
   {
    "id": 292,
    "categoryId": "nkb",
-   "name": "Slnečné clony",
+   "name": "Vonkajšie slnečné clony",
    "sort": 5
   },
   {
@@ -2305,12 +2263,6 @@
    "categoryId": "ine",
    "name": "Oleje a prevádzkové kvapaliny",
    "sort": 3
-  },
-  {
-   "id": 342,
-   "categoryId": "ine",
-   "name": "Kľúče a ovládače",
-   "sort": 4
   },
   {
    "id": 343,

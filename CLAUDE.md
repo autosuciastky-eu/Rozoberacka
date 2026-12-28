@@ -431,3 +431,10 @@ Overené na Slov-Lexe: Občiansky zákonník § 597, 599, 612, 618, 619 (znenie 
 - **Dopyty** (`supabase/41`): predajca dostane dopyt (e-mail, filter „Len moje značky“, inzeráty pri ponuke), ak značku má ako auto aktívneho inzerátu, v „Pasuje aj na“, v profile (`seller_private.request_brands`) alebo má „Na všetky značky“ (`request_all`). Funkcia `seller_matches_brand`, web `requestBrandSet`/`listingsForBrand` v `lib/seller.ts`. Kupujúci s e-mailovým kontaktom dostane raz odkaz `/dopyt/<token>` (Edge Function `dopyty`, `request_buyer_outbox`/`request_buyer_mark`).
 - Ostrá DB: `supabase/40` a `41` spustené 22. 11. 2026, 22:25; Edge Function `dopyty` s odkazom pre kupujúceho nasadená.
 - Detail dielu: popis pod fotkami (23. 11. 2026; mení rozhodnutie z 12. 11.). Chýbajúca motorizácia sa zobrazuje „Neuvedená – overte si u predajcu“, nie „pasuje na všetky“ (pri hľadaní ďalej pasuje na všetky motorizácie modelu – pravidlo 6).
+
+## Kontrola celého webu (28. 12. 2026)
+- Testy databázy: `PGHOST=… PGPORT=… PGUSER=postgres bash supabase/testy/spusti.sh` (každý test v čistej kópii šablóny so všetkými migráciami; napodobenina Supabase v `testy/00` má predvolené práva ako Supabase).
+- Nový inzerát (`saveListing`) vznikne pozastavený, s fotkou sa zverejní; pri chybe sa zmaže. Import, kópia a diely bez fotky ostanú pozastavené.
+- `supabase/42`: trigger `listing_required` kontroluje podkategóriu ku kategórii a kategóriu k druhu vozidla (pri novom inzeráte a zmene kategórie/modelu/druhu). Zdvojené podkategórie zmazané (len nepoužité), Karoséria nie pre motorky. Pri novej podkategórii overiť, že rovnaký diel nie je v inej kategórii pre ten istý druh vozidla (test `45_test_42.sql`).
+- Mesto v profile, formulári, hromadnom pridaní aj importe len zo zoznamu obcí (`cityOk`/`cityCanon`).
+
