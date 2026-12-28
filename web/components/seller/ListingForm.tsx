@@ -5,7 +5,7 @@ import { PL_ENABLED } from "@/lib/features";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Catalog, Condition, Specs, VehicleType } from "@/lib/types";
 import { CONDITIONS, condLabel, isUniversal, oemOptional, PCDS, RIM_DIAMETERS, SEASONS, SPEC_LABEL, specsErrors, VEHICLE_TYPES, WHEEL_CAT, WHEEL_SUBS, wheelDefaults, wheelKind, wheelMissing, type WheelKind } from "@/lib/types";
-import { carName } from "@/lib/seo";
+import { carName, placeholderOem } from "@/lib/seo";
 import { prepPhoto, saveListing, skError, type Donor, type ListingInput, type MyListing, type PhotoItem, type Profile, cleanOemAlt } from "@/lib/seller";
 import ScanText from "../ScanText";
 import CityInput, { cityCanon, cityOk, useObce } from "./CityInput";
@@ -25,7 +25,7 @@ const WHEEL_KEYS: Record<WheelKind, (keyof Specs)[]> = {
 type Key = "name" | "cat" | "sub" | "oem" | "specs" | "brand" | "model" | "year" | "cond" | "price" | "war" | "ship" | "photos" | "desc" | "city" | "phone";
 const STEP_OF: Record<Key, number> = { name: 0, cat: 0, sub: 0, oem: 0, specs: 0, brand: 1, model: 1, year: 1, cond: 2, price: 2, war: 2, ship: 2, photos: 3, desc: 3, city: 4, phone: 4 };
 const MSG: Record<Key, string> = {
-  name: "Názov dielu musí mať aspoň 3 znaky.", cat: "Vyberte kategóriu.", oem: "Zadajte kód súčiastky / OEM číslo (aspoň 4 písmená alebo číslice).",
+  name: "Názov dielu musí mať aspoň 3 znaky.", cat: "Vyberte kategóriu.", oem: "Zadajte skutočné číslo dielu zo štítku (aspoň 4 písmená alebo číslice, nie „0000“).",
   brand: "Vyberte značku auta.", model: "Vyberte model.", year: "Vyberte ročník.", cond: "Vyberte stav.", price: "Zadajte cenu väčšiu ako 0 €.",
   war: "Vyberte záruku.", ship: "Vyberte odovzdanie.", photos: "Pridajte aspoň 1 fotku.", desc: "Popis musí mať aspoň 20 znakov.",
   specs: "Doplňte alebo opravte parametre označené červenou (rozmer, rozteč, počet kusov…).",
@@ -108,7 +108,7 @@ export default function ListingForm({ uid, cat, prof, edit, donor, onSaved, whee
     if (v.name.trim().length < 3) b.add("name");
     if (!v.categoryId) b.add("cat");
     const univ = isUniversal(v.categoryId);   // pneumatiky, výbava jazdca, príslušenstvo, iné: auto a číslo dielu nepovinné
-    if ((!oemOptional(v.categoryId, vtEff) || v.oem.trim()) && v.oem.replace(/[^A-Za-z0-9]/g, "").length < 4) b.add("oem");
+    if ((!oemOptional(v.categoryId, vtEff) || v.oem.trim()) && (v.oem.replace(/[^A-Za-z0-9]/g, "").length < 4 || placeholderOem(v.oem))) b.add("oem");
     if (wheel && !v.subcategoryId) b.add(wsel === "pneu" || wsel === "disk" ? "specs" : "sub");
     if (wheel && specBad.length) b.add("specs");
     if (!univ || v.brandId) {

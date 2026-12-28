@@ -8,7 +8,7 @@ import { pickCatalog } from "@/lib/catalogSort";
 import { emptyFilters, type Catalog, type Listing } from "@/lib/types";
 import { oemKey } from "@/lib/search";
 import { pieces, price, sk } from "@/lib/format";
-import { JsonLd, SITE_NAME, SITE_URL, breadcrumbLd, carName, landingPath, listingPath, oemPath } from "@/lib/seo";
+import { JsonLd, SITE_NAME, SITE_URL, breadcrumbLd, carName, landingPath, listingPath, oemPath, placeholderOem } from "@/lib/seo";
 import Crumbs from "@/components/Crumbs";
 import LandingGrid from "@/components/LandingGrid";
 import Disclaimer from "@/components/Disclaimer";
@@ -21,7 +21,8 @@ async function load(raw: string) {
   if (key.length < 4) return null;
   const [cat, res, similar] = await Promise.all([getCatalog(), searchListings({ ...emptyFilters, vtype: "", q: key }, [], 0, 100), getSimilarOems(key)]);
   // presné číslo alebo náhradné číslo, ktoré zapísal predajca (supabase/39)
-  const items = res.items.filter((l) => oemKey(l.oem) === key || (l.oemAlt || []).some((a) => oemKey(a) === key));
+  // presné číslo alebo náhradné číslo; zoradené od najlacnejšej ponuky (porovnanie cien)
+  const items = res.items.filter((l) => oemKey(l.oem) === key || (l.oemAlt || []).some((a) => oemKey(a) === key)).sort((a, b) => a.price - b.price);
   return { key, cat, items, similar };
 }
 
@@ -58,7 +59,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
     alternates: { canonical: path },
     keywords: [d.key, s.display, `${d.key} ${s.name}`, `${s.name} ${d.key}`, `${d.key} použitý`, `${d.key} diel`].filter(Boolean),
     // Jedna ponuka = rovnaký obsah ako detail dielu; indexujeme až od 2 ponúk (inak by Google videl dve takmer rovnaké stránky).
-    robots: d.items.length >= 2 ? undefined : { index: false, follow: true },
+    robots: d.items.length >= 2 && !placeholderOem(d.key) ? undefined : { index: false, follow: true },
     openGraph: { title: `${title} | ${SITE_NAME}`, description, url: SITE_URL + path, type: "website" },
   };
 }
@@ -89,7 +90,12 @@ export default async function Page({ params }: P) {
   return (
     <main id="main" className="main landing">
       <JsonLd data={[breadcrumbLd(crumbs), { "@context": "https://schema.org", "@type": "ItemList", name: `Číslo dielu ${key}`, numberOfItems: items.length,
-        itemListElement: items.map((l, i) => ({ "@type": "ListItem", position: i + 1, url: SITE_URL + listingPath(l.id, l.name, carName(l, cat), l.oem) })) }]} />
+        itemListElement: items.map((l, i) => ({ "@type": "ListItem", position: i + 1, url: SITE_URL + listingPath(l.id, l.name, carName(l, cat), l.oem) })) },
+        // Viac predajcov toho istého dielu = Product s AggregateOffer (rozpätie cien), ako pri porovnávačoch cien
+        { "@context": "https://schema.org", "@type": "Product", name: `${s.name || "Diel"} ${s.display || key}`, mpn: key, sku: key,
+          ...(items.find((l) => l.photos[0]) ? { image: items.filter((l) => l.photos[0]).slice(0, 3).map((l) => l.photos[0]) } : {}),
+          description: `Ponuky dielu s číslom ${key} od predajcov na autosuciastky.eu.`,
+          offers: { "@type": "AggregateOffer", priceCurrency: "EUR", lowPrice: minP.toFixed(2), highPrice: maxP.toFixed(2), offerCount: items.length, url: SITE_URL + path } }]} />
       <Crumbs items={crumbs.slice(0, -1)} last={crumbs[crumbs.length - 1].name} />
       <h1>Číslo dielu {s.display || key}{s.name ? ` – ${s.name}` : ""}</h1>
       <p className="landing-lead">
@@ -97,6 +103,22 @@ export default async function Page({ params }: P) {
         {minP === maxP ? ` za ${price(minP)}` : `, ceny od ${price(minP)} do ${price(maxP)}`}. Porovnajte číslo so starým dielom – číslo sa porovnáva bez medzier, bodiek a pomlčiek,
         takže {key} je to isté ako {s.display && s.display !== key ? s.display : key.replace(/(.{3})(.{3})(.+)/, "$1 $2 $3")}.
       </p>
+      {items.length >= 2 && (
+        <section className="oem-compare" aria-label="Porovnanie ponúk">
+          <h2>Porovnanie ponúk – od najlacnejšej</h2>
+          <div className="oem-cmp-wrap"><table className="oem-cmp">
+            <thead><tr><th>Diel</th><th>Stav</th><th>Záruka</th><th>Predajca</th><th>Mesto</th><th className="num">Cena</th></tr></thead>
+            <tbody>{items.map((l, i) => (
+              <tr key={l.id}>
+                <td><Link href={listingPath(l.id, l.name, carName(l, cat), l.oem)}>{l.name}</Link>{i === 0 && minP < maxP && <span className="oem-cheap">najlacnejšie</span>}</td>
+                <td>{l.condition}</td><td>{l.warranty}</td>
+                <td>{l.seller?.name || ""}{l.seller?.type ? <span className="mute small"> · {l.seller.type === "Firma" ? "firma" : "súkromná osoba"}</span> : null}</td>
+                <td>{l.city || ""}</td><td className="num"><b>{price(l.price)}</b></td>
+              </tr>))}</tbody>
+          </table></div>
+          <p className="mute small">Ceny a údaje uvádzajú predajcovia. Pred kúpou si overte stav, záruku a zhodu dielu.</p>
+        </section>
+      )}
       <LandingGrid items={items} cat={pickCatalog(cat, items)} />
       {items.some((l) => oemKey(l.oem) !== key) && <p className="mute small">Niektoré ponuky majú iné hlavné číslo – predajca uviedol {key} ako náhradné číslo toho istého dielu.</p>}
       {s.cars.length > 0 && (

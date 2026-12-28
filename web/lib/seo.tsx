@@ -225,3 +225,17 @@ function landingTitlePl(x: Landing, cat: Catalog): string {
   if (x.city) return `Używane ${what} – ${x.city}`;
   return car ? `Używane ${what} ${car}` : `Używane ${what}`;
 }
+
+/** Zástupné číslo dielu („0000“, „XXXXXX“, „123456“) – predajca číslo nevedel alebo skúšal formulár. */
+export function placeholderOem(oem: string | null | undefined): boolean {
+  const k = (oem || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return k.length > 0 && (/^(.)\1+$/.test(k) || "0123456789".includes(k) || "1234567890".includes(k));
+}
+
+/** Slabá stránka dielu pre Google: bez fotky alebo so zástupným číslom dielu. Ľudia ju vidia, Google ju neindexuje
+ *  a nie je v mape webu – inak by stránky bez obsahu znižovali dôveru Google v celý web. */
+export function thinListing(l: { photos?: string[] | number; oem: string | null }): boolean {
+  const n = typeof l.photos === "number" ? l.photos : (l.photos || []).length;
+  return n === 0 || placeholderOem(l.oem);
+}
+

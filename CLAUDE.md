@@ -437,4 +437,8 @@ Overené na Slov-Lexe: Občiansky zákonník § 597, 599, 612, 618, 619 (znenie 
 - Nový inzerát (`saveListing`) vznikne pozastavený, s fotkou sa zverejní; pri chybe sa zmaže. Import, kópia a diely bez fotky ostanú pozastavené.
 - `supabase/42`: trigger `listing_required` kontroluje podkategóriu ku kategórii a kategóriu k druhu vozidla (pri novom inzeráte a zmene kategórie/modelu/druhu). Zdvojené podkategórie zmazané (len nepoužité), Karoséria nie pre motorky. Pri novej podkategórii overiť, že rovnaký diel nie je v inej kategórii pre ten istý druh vozidla (test `45_test_42.sql`).
 - Mesto v profile, formulári, hromadnom pridaní aj importe len zo zoznamu obcí (`cityOk`/`cityCanon`).
+- Stránka čísla dielu: ponuky zoradené od najlacnejšej, tabuľka „Porovnanie ponúk“ (od 2 ponúk, `.oem-cmp`), JSON-LD Product + AggregateOffer.
+- Import z adresy: `app/api/stiahnut/route.ts` (POST `{url, kind: "feed"|"photo"}` + token predajcu). Bezpečnosť: overenie predajcu v Supabase, len http/https na porte 80/443, `safeLookup` odmietne neverejné IP pri každom pripojení aj presmerovaní (max 3), limity veľkosti a počtu. Pri zmene zachovať tieto kontroly. Fotky z adries sa pomenujú `web<odtlačok>_<názov>` (`urlPhotoName` v `CsvImport.tsx`).
+- Opakovaný import preskočí riadky s rovnakým názvom a číslom dielu, aké už predajca má (okrem predaných).
+- `placeholderOem` / `thinListing` v `lib/seo.tsx`: zástupné číslo dielu sa nedá uložiť; diel bez fotky alebo so zástupným číslom má `noindex` a nie je v mape webu.
 

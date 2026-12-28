@@ -5,6 +5,7 @@
 --    (napr. „Rám, kapotáž a sedlo“ len pre motorky). Formulár to stráži, ale import alebo chyba v prehliadači nie.
 --    Taký inzerát by kupujúci pri hľadaní podľa kategórie nenašiel. Kontrola beží pri novom inzeráte a pri zmene
 --    kategórie, podkategórie, modelu alebo druhu vozidla (nie pri počítaní zobrazení – staré riadky to nezablokuje).
+--    Zástupné číslo dielu („0000“, „123456“) sa už nedá uložiť – Google aj kupujúci potrebujú skutočné číslo zo štítku.
 -- 2) Niektoré diely boli v dvoch kategóriách naraz (napr. „Rádiá a navigácie“ v Elektro aj „Rádiá a autorádiá“
 --    v Audio a multimédiá). Predajca zaradil diel do jednej, kupujúci hľadal v druhej a nenašiel ho.
 --    Zdvojené podkategórie sa zmažú – len ak ich nepoužíva žiadny inzerát; niektoré sa len premenujú.
@@ -18,12 +19,16 @@ begin
     select brand_id, vehicle_type into new.brand_id, new.vtype from public.models where id = new.model_id;
   end if;
   if tg_op = 'INSERT' or new.category_id is distinct from old.category_id or new.subcategory_id is distinct from old.subcategory_id
-     or new.model_id is distinct from old.model_id or new.vtype is distinct from old.vtype then
+     or new.model_id is distinct from old.model_id or new.vtype is distinct from old.vtype or new.oem is distinct from old.oem then
     if new.subcategory_id is not null then
       select category_id into scat from public.subcategories where id = new.subcategory_id;
       if scat is distinct from new.category_id then
         raise exception 'Podkategória nepatrí k zvolenej kategórii – vyberte ju znova.' using errcode = 'check_violation';
       end if;
+    end if;
+    if new.oem is not null and (upper(regexp_replace(new.oem, '[^A-Za-z0-9]', '', 'g')) ~ '^(.)\1+$'
+        or upper(regexp_replace(new.oem, '[^A-Za-z0-9]', '', 'g')) in ('0123', '01234', '012345', '0123456', '1234', '12345', '123456', '1234567', '12345678', '123456789', '1234567890')) then
+      raise exception 'Zadajte skutočné číslo dielu zo štítku (nie „0000“).' using errcode = 'check_violation';
     end if;
     if vts is not null and cardinality(vts) > 0 and new.vtype is not null and not (new.vtype = any (vts)) then
       raise exception 'Kategória „%“ nie je pre tento druh vozidla – vyberte inú kategóriu.', cname using errcode = 'check_violation';

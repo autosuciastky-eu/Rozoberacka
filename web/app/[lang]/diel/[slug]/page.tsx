@@ -6,7 +6,7 @@ import { IS_DEMO, demoListingIds, getCatalog, getGone, getListingTr, loadDetail 
 import { langOf, lhref, tr } from "@/lib/i18n";
 import { altLangs } from "@/lib/hreflang";
 import { price } from "@/lib/format";
-import { JsonLd, SITE_NAME, breadcrumbLd, carKeywords, carName, cut, landingCrumbs, listingPath, productLd } from "@/lib/seo";
+import { JsonLd, SITE_NAME, breadcrumbLd, carKeywords, carName, cut, landingCrumbs, listingPath, productLd, thinListing } from "@/lib/seo";
 
 // Stránka sa pripraví na serveri a 5 minút sa podáva z vyrovnávacej pamäte (rýchle a viditeľné pre Google).
 export const revalidate = 300;
@@ -48,6 +48,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const path = lhref(lang, skPath);
   return {
     title, description: desc, alternates: { canonical: path, languages: altLangs(skPath) },
+    ...(thinListing(l) ? { robots: { index: false, follow: true } } : {}),
     ...(lang === "sk" ? { keywords: [name, ...(l.oem ? [l.oem] : []), ...carKeywords(car).slice(0, 6)] } : {}),
     openGraph: { title: `${title} | ${price(l.price)}`, description: desc, url: path, siteName: SITE_NAME, locale: lang === "pl" ? "pl_PL" : "sk_SK", type: "website",
       ...(l.photos.length ? { images: [{ url: l.photos[0], alt: name }] } : {}) },

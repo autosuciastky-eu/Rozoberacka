@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Catalog, Condition, VehicleType } from "@/lib/types";
 import { CONDITIONS, condLabel, oemOptional, VEHICLE_TYPES } from "@/lib/types";
-import { carName } from "@/lib/seo";
+import { carName, placeholderOem } from "@/lib/seo";
 import { myDonors, prepPhoto, saveListing, skError, type Donor, type ListingInput, type Profile } from "@/lib/seller";
 import { baseName, isPhoto, MAX_PHOTOS, sortPhotos } from "@/lib/bulkPhotos";
 import { commonFor } from "./Donors";
@@ -100,6 +100,7 @@ export default function FromPhotos({ uid, cat, prof, onDone }: { uid: string; ca
     if (!p.cat) e.push("kategória");
     else if (!cats.some((c) => c.id === p.cat)) e.push("kategória (nie je pre tento druh vozidla)");   // napr. po zmene druhu vozidla
     if (!oemOptional(p.cat, vt) && oemLen(p.oem) < 4) e.push("číslo dielu");
+    else if (p.oem.trim() && placeholderOem(p.oem)) e.push("skutočné číslo dielu (nie „0000“)");
     if (!(Number(p.price.replace(",", ".")) > 0)) e.push("cena");
     if (description(p).length < 20) e.push("popis (aspoň 20 znakov)");
     return e;

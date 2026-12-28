@@ -1841,3 +1841,18 @@ select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea{b
 .pp-reqp .pp-chk input{flex:none;width:18px!important;height:18px;margin:2px 0 0;padding:0}
 .pp-reqp .pp-chk span{flex:1;min-width:0}
 .pp-reqp .pp-reqb{margin-left:27px}
+
+/* Porovnanie ponúk na stránke čísla dielu (28. 12. 2026) */
+.oem-compare{margin:18px 0}
+.oem-compare h2{font-size:1.1rem;margin:0 0 8px}
+.oem-cmp-wrap{overflow-x:auto;max-width:100%;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+.oem-cmp{width:100%;border-collapse:collapse;font-size:.92rem;font-variant-numeric:tabular-nums}
+.oem-cmp th,.oem-cmp td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+.oem-cmp th{font-weight:600;color:var(--mute);background:var(--bg)}
+.oem-cmp tr:last-child td{border-bottom:0}
+.oem-cmp .num{text-align:right;white-space:nowrap}
+.oem-cheap{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:3px;background:var(--acc);color:var(--accink);font-size:.75rem;font-weight:600}
+@media (max-width:640px){.oem-cmp th:nth-child(3),.oem-cmp td:nth-child(3),.oem-cmp th:nth-child(5),.oem-cmp td:nth-child(5){display:none}}
+/* Import z adresy (28. 12. 2026) */
+.pp-feed{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.pp-feed input{flex:1 1 260px;min-width:0}

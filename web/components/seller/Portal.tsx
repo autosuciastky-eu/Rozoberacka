@@ -151,7 +151,7 @@ export default function Portal() {
           onSaved={(id) => { const was = !!edit; setEdit(null); go("list"); flash(was ? "Zmeny uložené" : `Inzerát #${id} je zverejnený`); void reload(session); }} />}
         {tab === "wheels" && cat && <ListingForm key="wheels" wheelOnly uid={session.user.id} cat={cat} prof={prof} edit={null}
           onSaved={(id) => { go("list"); flash(`Inzerát #${id} je zverejnený`); void reload(session); }} />}
-        {tab === "csv" && cat && <CsvImport uid={session.user.id} cat={cat} prof={prof} onDone={async (n) => { await reload(session); flash(`Importované: ${n}`); go("list"); }} />}
+        {tab === "csv" && cat && <CsvImport uid={session.user.id} cat={cat} prof={prof} items={items} onDone={async (n) => { await reload(session); flash(`Importované: ${n}`); go("list"); }} />}
         {(tab === "photos" || tab === "addph") && <div>
           <header className="pp-h"><h1>Hromadne z fotiek</h1></header>
           <div className="fp-mode" role="tablist" aria-label="Spôsob">

@@ -45,3 +45,9 @@ select pg_temp.ok(exists (select 1 from public.subcategories where category_id =
 select pg_temp.ok((select count(*) from public.subcategories s join public.subcategories t on t.id < s.id and lower(t.name) = lower(s.name)
   join public.categories a on a.id = s.category_id join public.categories b on b.id = t.category_id
   where a.vtypes is null or b.vtypes is null or a.vtypes && b.vtypes) = 0, '42: žiadny rovnaký názov podkategórie v dvoch kategóriách pre ten istý druh vozidla');
+
+-- zástupné číslo dielu
+select pg_temp.fails(format($q$insert into public.listings (seller_id, name, category_id, model_id, year, oem, price, city, description, warranty, condition)
+  values ('a4200000-0000-0000-0000-000000000001', 'Zlé 42c', 'sv', %s, 2008, '0000', 80, 'Žilina', 'Popis dlhší ako dvadsať znakov.', 'Bez záruky', 'Dobrý')$q$,
+  (select octavia from m42)), '42: číslo dielu 0000 odmietnuté');
+select pg_temp.fails($q$update public.listings set oem = '123456' where name = 'Predné svetlo 42'$q$, '42: zmena na 123456 odmietnutá');

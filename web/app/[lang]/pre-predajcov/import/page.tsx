@@ -94,13 +94,17 @@ export default async function Page({ params }: P) {
       <p>V portáli pri importe vyberte fotky alebo celý priečinok. K dielom sa priradia:</p>
       <ul>
         <li>podľa stĺpca <code>fotky</code> (napr. <code>svetlo1.jpg | svetlo2.jpg</code>), alebo</li>
-        <li>podľa <b>čísla dielu v názve súboru</b>: <code>5E1941015.jpg</code>, <code>5E1941015_2.jpg</code>.</li>
+        <li>podľa <b>čísla dielu v názve súboru</b>: <code>5E1941015.jpg</code>, <code>5E1941015_2.jpg</code>, alebo</li>
+        <li>podľa <b>internetových adries fotiek</b> v stĺpci <code>fotky</code> (napr. <code>https://vasa-stranka.sk/foto/123.jpg</code>) – v náhľade kliknite na „Stiahnuť fotky z adries“.</li>
       </ul>
       <p>Najviac 8 fotiek na diel. Diel bez fotky sa naimportuje <b>pozastavený</b> – kupujúci ho neuvidia, kým fotku nedoplníte.</p>
 
       <h2>XML zo skladu alebo e-shopu</h2>
       <p>Ak váš skladový program alebo e-shop vie exportovať XML, môžete ho nahrať priamo. Každý diel je jeden prvok (napr. <code>&lt;diel&gt;</code>, <code>&lt;item&gt;</code> alebo <code>&lt;SHOPITEM&gt;</code>) a v ňom prvky s rovnakými názvami ako stĺpce CSV (<code>&lt;nazov&gt;</code>, <code>&lt;znacka&gt;</code>, <code>&lt;oem&gt;</code>, <code>&lt;cena&gt;</code>…). Viac hodnôt zapíšte ako vnorené prvky, napr. <code>&lt;fotky&gt;&lt;fotka&gt;a.jpg&lt;/fotka&gt;&lt;/fotky&gt;</code>.</p>
       <p>Rozumieme aj anglickým a bežným názvom z e-shopov: <code>name</code>, <code>brand</code>, <code>price</code>, <code>description</code>, <code>category</code>, <code>PRODUCTNAME</code>, <code>PRICE_VAT</code>, <code>IMGURL</code>… Ak si nie ste istí, pozrite si <a href={sampleXmlHref} download="vzor-autosuciastky.xml">vzor XML</a> alebo nám napíšte.</p>
+
+      <h3>Načítanie z internetovej adresy</h3>
+      <p>Ak má váš e-shop alebo sklad export na verejnej adrese (napr. <code>https://vasa-stranka.sk/export.xml</code>), vložte ju v portáli do poľa „Načítať z adresy“. Súbor stiahne náš server, ukáže náhľad a nič sa nezverejní bez vášho potvrdenia. Adresa sa zapamätá, takže pri ďalšom importe stačí kliknúť. Súbor môže mať najviac 15 MB, fotka 20 MB; adresa musí byť verejná (otvorí sa bez prihlásenia).</p>
 
       <h2>Časté problémy</h2>
       <ul>

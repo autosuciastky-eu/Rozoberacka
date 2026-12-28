@@ -7,9 +7,9 @@ create or replace function pg_temp.n(p jsonb) returns int language sql as $$
 insert into auth.users (id, email, email_confirmed_at) values ('a4011111-0000-0000-0000-0000000000a1', 'okruh40@test.invalid', now());
 insert into public.sellers (id, name, city, seller_type) values ('a4011111-0000-0000-0000-0000000000a1', 'Okruh 40', 'Nitra', 'Súkromná osoba');
 insert into public.listings (seller_id, name, category_id, oem, price, city, description, warranty, condition)
-values ('a4011111-0000-0000-0000-0000000000a1', 'Diel Nitra', 'ine', '11111111', 20, 'Nitra', 'Popis dielu dosť dlhý na kontrolu.', 'Bez záruky', 'Dobrý'),
-       ('a4011111-0000-0000-0000-0000000000a1', 'Diel Trnava', 'ine', '22222222', 20, 'Trnava', 'Popis dielu dosť dlhý na kontrolu.', 'Bez záruky', 'Dobrý'),
-       ('a4011111-0000-0000-0000-0000000000a1', 'Diel Košice', 'ine', '33333333', 20, 'Košice', 'Popis dielu dosť dlhý na kontrolu.', 'Bez záruky', 'Dobrý');
+values ('a4011111-0000-0000-0000-0000000000a1', 'Diel Nitra', 'ine', 'N4011A', 20, 'Nitra', 'Popis dielu dosť dlhý na kontrolu.', 'Bez záruky', 'Dobrý'),
+       ('a4011111-0000-0000-0000-0000000000a1', 'Diel Trnava', 'ine', 'T4022B', 20, 'Trnava', 'Popis dielu dosť dlhý na kontrolu.', 'Bez záruky', 'Dobrý'),
+       ('a4011111-0000-0000-0000-0000000000a1', 'Diel Košice', 'ine', 'K4033C', 20, 'Košice', 'Popis dielu dosť dlhý na kontrolu.', 'Bez záruky', 'Dobrý');
 
 select pg_temp.ok(pg_temp.n('{}') = 3, '40: bez mesta všetky 3');
 select pg_temp.ok(pg_temp.n('{"city":"Nitra"}') = 1, '40: jedno mesto');

@@ -5,10 +5,32 @@ import type { Catalog, Condition } from "@/lib/types";
 import { CONDITIONS, condLabel, cleanSpecs, isUniversal, specsErrors, SPEC_LABEL, VEHICLE_TYPES, WHEEL_CAT, wheelDefaults, wheelKind, wheelMissing, type Specs } from "@/lib/types";
 import { SPEC_COLS } from "@/lib/csvExport";
 import { sampleCsvHref, sampleXmlHref } from "@/lib/importSamples";
-import { importMany, type ListingInput, type Profile, cleanOemAlt } from "@/lib/seller";
+import { importMany, type ListingInput, type MyListing, type Profile, cleanOemAlt } from "@/lib/seller";
 import { baseName, byExactName, groupByKey, isPhoto, keyOf, MAX_PHOTOS, sortPhotos, splitNames } from "@/lib/bulkPhotos";
 import { splitPhotoFiles, tooBigMsg } from "@/lib/photos";
 import { cityCanon, cityOk, useObce } from "./CityInput";
+import { placeholderOem } from "@/lib/seo";
+import { sellerClient } from "@/lib/seller";
+
+const isUrl = (x: string) => /^https?:\/\//i.test(x.trim());
+/** Názov súboru pre fotku z adresy – s odtlačkom adresy, aby sa nepomiešali rovnako pomenované fotky (1.jpg) z rôznych priečinkov. */
+function urlPhotoName(url: string): string {
+  let h = 5381; for (let i = 0; i < url.length; i++) h = ((h * 33) ^ url.charCodeAt(i)) >>> 0;
+  const base = decodeURIComponent(url.split(/[?#]/)[0].split("/").pop() || "foto").replace(/[^\w.-]+/g, "_").slice(-60) || "foto";
+  return `web${h.toString(36)}_${/\.(jpe?g|png|webp|gif)$/i.test(base) ? base : base + ".jpg"}`;
+}
+/** Stĺpec fotky: názvy súborov alebo celé adresy (https://…) oddelené |. */
+function photoRefs(v: string): { names: string[]; urls: string[] } {
+  const parts = v.split("|").map((x) => x.trim()).filter(Boolean);
+  const urls = parts.filter(isUrl);
+  return { names: parts.flatMap((x) => (isUrl(x) ? [urlPhotoName(x)] : splitNames(x))), urls };
+}
+/** Pri adrese fotky platí aj nahratý súbor s rovnakým názvom (https://…/img/alt1.png ↔ alt1.png). */
+const urlBaseName = (url: string) => decodeURIComponent(url.split(/[?#]/)[0].split("/").pop() || "").toLowerCase();
+async function serverGet(url: string, kind: "feed" | "photo"): Promise<Response> {
+  const { data } = await sellerClient().auth.getSession();
+  return fetch("/api/stiahnut", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${data.session?.access_token || ""}` }, body: JSON.stringify({ url, kind }) });
+}
 
 const MAX = 500;
 const REQ = ["nazov", "cena", "kategoria"];
@@ -62,7 +84,6 @@ function parseXml(text: string): string[][] | string {
   for (const it of items) {
     const m = new Map<string, string[]>();
     const put = (k: string, v: string) => { v = v.trim(); if (!v) return; const key = colName(k);
-      if (key === "fotky") v = decodeURIComponent(v.split(/[?#]/)[0].split("/").pop() || v);   // z adresy fotky stačí názov súboru
       m.set(key, [...(m.get(key) || []), v]); };
     for (const a of [...it.attributes]) put(a.name, a.value);
     for (const f of [...it.children]) {
@@ -76,15 +97,48 @@ function parseXml(text: string): string[][] | string {
   return [cols, ...recs.map((r) => cols.map((c) => (r.get(c) || []).join(c === "popis" ? "\n" : "|")))];
 }
 
-type Pre = { row: number; name: string; ok: boolean; errors: string[]; warns: string[]; data?: ListingInput; photoNames: string[]; oemKey: string };
+type Pre = { row: number; name: string; ok: boolean; errors: string[]; warns: string[]; data?: ListingInput; photoNames: string[]; photoUrls: string[]; oemKey: string };
 type Match = { files: File[]; missing: string[]; how: "" | "stĺpec fotky" | "číslo dielu"; cut: number; dupOem: boolean };
 
-export default function CsvImport({ uid, cat, prof, onDone }: { uid: string; cat: Catalog; prof: Profile | null; onDone: (n: number) => void }) {
+export default function CsvImport({ uid, cat, prof, items = [], onDone }: { uid: string; cat: Catalog; prof: Profile | null; items?: MyListing[]; onDone: (n: number) => void }) {
+  // Opakovaný import (napr. denne z adresy e-shopu): riadok, ktorý predajca už má (rovnaký názov a číslo dielu, nie zmazaný), sa preskočí.
+  const mineKeys = useMemo(() => new Set(items.filter((l) => l.status !== "sold").map((l) => norm(l.name) + "|" + keyOf(l.oem || ""))), [items]);
   const obce = useObce();
   const [pre, setPre] = useState<Pre[] | null>(null);
   const [head, setHead] = useState("");
   const [busy, setBusy] = useState(false), [res, setRes] = useState<string[]>([]);
   const [files, setFiles] = useState<File[]>([]), [done, setDone] = useState(0), [bigErr, setBigErr] = useState("");
+  const [feedUrl, setFeedUrl] = useState(""), [feedBusy, setFeedBusy] = useState(false), [feedErr, setFeedErr] = useState("");
+  const [dl, setDl] = useState<{ done: number; total: number; failed: number } | null>(null);
+  async function loadFromUrl() {
+    const u = feedUrl.trim(); if (!u) return;
+    setFeedBusy(true); setFeedErr("");
+    try {
+      const r = await serverGet(u, "feed");
+      if (!r.ok) { setFeedErr((await r.json().catch(() => null))?.error || "Súbor sa nepodarilo stiahnuť."); return; }
+      load(await r.text(), /\.xml(\?|$)/i.test(u));
+      try { localStorage.setItem("rozoberacka-feed-url", u); } catch {}
+    } catch { setFeedErr("Súbor sa nepodarilo stiahnuť. Skontrolujte pripojenie."); } finally { setFeedBusy(false); }
+  }
+  useEffect(() => { try { const x = localStorage.getItem("rozoberacka-feed-url"); if (x) setFeedUrl(x); } catch {} }, []);
+  /** Fotky z adries v stĺpci fotky – stiahne server, po 4 naraz; v náhľade sa priradia ako nahraté súbory. */
+  async function downloadPhotos(urls: string[]) {
+    const have = new Set(files.map((f) => f.name.toLowerCase()));
+    const todo = [...new Set(urls)].filter((u) => !have.has(urlPhotoName(u).toLowerCase()) && !have.has(urlBaseName(u)));
+    setDl({ done: 0, total: todo.length, failed: 0 });
+    let i = 0, failed = 0, okN = 0; const got: File[] = [];
+    await Promise.all(Array.from({ length: Math.min(4, todo.length) }, async () => {
+      while (i < todo.length) {
+        const u = todo[i++];
+        try {
+          const r = await serverGet(u, "photo");
+          if (r.ok) { const b = await r.blob(); got.push(new File([b], urlPhotoName(u), { type: b.type })); okN++; } else failed++;
+        } catch { failed++; }
+        setDl({ done: okN + failed, total: todo.length, failed });
+      }
+    }));
+    setFiles((o) => [...o, ...got]);
+  }
   const addFiles = (list: FileList | null) => {
     if (!list) return;
     const { ok: add, tooBig } = splitPhotoFiles([...list].filter(isPhoto));
@@ -101,7 +155,11 @@ export default function CsvImport({ uid, cat, prof, onDone }: { uid: string; cat
       let list: File[] = [], missing: string[] = [], how: Match["how"] = "", dupOem = false;
       if (p.photoNames.length) {
         how = "stĺpec fotky";
-        for (const n of p.photoNames) { const f = exact.get(n.toLowerCase()); if (f) { if (!list.includes(f)) list.push(f); } else missing.push(n); }
+        p.photoNames.forEach((n) => {
+          const u = p.photoUrls.find((x) => urlPhotoName(x) === n);
+          const f = exact.get(n.toLowerCase()) || (u ? exact.get(urlBaseName(u)) : undefined);
+          if (f) { if (!list.includes(f)) list.push(f); } else missing.push(u ? urlBaseName(u) || n : n);
+        });
       } else if (p.oemKey.length >= 4 && byKey.has(p.oemKey)) {
         if ((oemCount.get(p.oemKey) || 0) > 1) dupOem = true;
         else { how = "číslo dielu"; list = sortPhotos(byKey.get(p.oemKey)!); }
@@ -153,6 +211,7 @@ export default function CsvImport({ uid, cat, prof, onDone }: { uid: string; cat
       const sub = c && g("podkategoria") ? cat.subcategories.find((s) => s.categoryId === c.id && norm(s.name) === norm(g("podkategoria"))) : undefined;
       if (c && g("podkategoria") && !sub) warns.push("podkategória nenájdená");
       const oem = g("oem"); if ((!(univ || model?.vehicleType === "veterany") || oem) && oem.replace(/[^A-Za-z0-9]/g, "").length < 4) errors.push("číslo dielu (OEM) má menej ako 4 znaky");
+      else if (oem && placeholderOem(oem)) errors.push(`číslo dielu „${oem}“ nie je skutočné číslo zo štítku`);
       const price = Number(g("cena").replace(/\s|€/g, "").replace(",", ".")); if (!(price > 0)) errors.push("cena musí byť väčšia ako 0");
       let year = parseInt(g("rocnik"), 10) || 0;
       if (!year && model) { year = model.yearFrom; warns.push(`ročník chýba – nastavený ${year}`); }
@@ -193,9 +252,10 @@ export default function CsvImport({ uid, cat, prof, onDone }: { uid: string; cat
           const rest = miss.filter((x) => !must.includes(x)); if (rest.length) warns.push(`odporúčame doplniť: ${rest.map((x) => SPEC_LABEL[x].toLowerCase()).join(", ")}`);
         }
       }
+      if (!errors.length && mineKeys.has(norm(name) + "|" + keyOf(oem))) errors.push("tento diel už máte medzi inzerátmi (rovnaký názov a číslo dielu) – preskočí sa");
       const ok = !errors.length;
       return {
-        row: k + 2, name: name || "(bez názvu)", ok, errors, warns, photoNames: splitNames(g("fotky")), oemKey: keyOf(oem),
+        row: k + 2, name: name || "(bez názvu)", ok, errors, warns, photoNames: photoRefs(g("fotky")).names, photoUrls: photoRefs(g("fotky")).urls, oemKey: keyOf(oem),
         data: ok ? { name, brandId: model ? brand!.id : 0, modelId: model?.id ?? 0, engineId: engine?.id ?? null, year: model ? year : 0,
           vtype: vt ?? null, categoryId: c!.id, subcategoryId: sub?.id ?? null,
           oem, oemAlt: cleanOemAlt(g("nahradne_cisla"), oem), partMaker: g("vyrobca"), price, city, condition, description, warranty, shipping: "Len osobný odber", phone,
@@ -225,6 +285,10 @@ export default function CsvImport({ uid, cat, prof, onDone }: { uid: string; cat
         <ol className="pp-steps2">
           <li><b>Vyberte súbor CSV alebo XML.</b>
             <label className="pp-add pp-file"><input type="file" accept=".csv,text/csv,.xml,application/xml,text/xml" onChange={async (e) => { const f = e.target.files?.[0]; if (f) load(await f.text(), /\.xml$/i.test(f.name)); e.target.value = ""; }} /><span>Vybrať súbor</span></label></li>
+          <li><b>Alebo načítajte ponuku z internetovej adresy</b> (export z e-shopu alebo skladu, napr. <code>https://vasa-stranka.sk/export.xml</code>). Adresa sa zapamätá – pri ďalšom importe stačí kliknúť.
+            <span className="pp-feed"><input type="url" inputMode="url" placeholder="https://…/export.xml" value={feedUrl} onChange={(e) => setFeedUrl(e.target.value)} aria-label="Adresa súboru s ponukou" />
+              <button type="button" className="ubtn" disabled={feedBusy || !feedUrl.trim()} onClick={loadFromUrl}>{feedBusy ? "Načítavam…" : "Načítať z adresy"}</button></span>
+            {feedErr && <span className="pp-err">{feedErr}</span>}</li>
           <li><b>Pridajte fotky</b> (nepovinné, ale bez fotky inzerát ostane pozastavený a kupujúci ho neuvidí).
             <span className="pp-bulkbtns">
               <label className="pp-add pp-bulkph"><input type="file" accept="image/*" multiple onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} /><span>Vybrať fotky</span></label>
@@ -240,6 +304,16 @@ export default function CsvImport({ uid, cat, prof, onDone }: { uid: string; cat
         <div className="pp-box">
           <div className="pp-h"><h2>Náhľad: {good.length} v poriadku, {pre.length - good.length} s chybou</h2>
             <button className="btn" disabled={!good.length || busy} onClick={run}>{busy ? `Importujem ${done} / ${good.length}…` : `Importovať ${good.length}`}</button></div>
+          {(() => {
+            const urls = [...new Set(good.flatMap((p) => p.photoUrls))], have = new Set(files.map((f) => f.name.toLowerCase()));
+            const left = urls.filter((u) => !have.has(urlPhotoName(u).toLowerCase()) && !have.has(urlBaseName(u))).length;
+            if (!urls.length) return null;
+            return <p className="pp-photosum">Súbor obsahuje {urls.length} {urls.length === 1 ? "adresu fotky" : urls.length < 5 ? "adresy fotiek" : "adries fotiek"}.{" "}
+              {dl && dl.done < dl.total ? <b>Sťahujem fotky {dl.done} z {dl.total}…</b>
+                : left > 0 ? <button type="button" className="ubtn" onClick={() => downloadPhotos(urls)}>Stiahnuť fotky z adries ({left})</button>
+                : <b>Fotky sú stiahnuté.</b>}
+              {dl && dl.failed > 0 && dl.done >= dl.total && <span className="mute"> {dl.failed} sa nepodarilo stiahnuť (adresa nefunguje alebo to nie je fotka).</span>}</p>;
+          })()}
           {good.length > 0 && <p className="pp-photosum">{withPhoto} z {good.length} inzerátov má fotky a hneď sa zverejní{good.length - withPhoto > 0 ? `, ${good.length - withPhoto} bez fotky ostane pozastavených (fotky doplníte neskôr v „Fotky hromadne“)` : ""}.
             {files.length > 0 && unused.length > 0 && <> {unused.length} {unused.length === 1 ? "fotka sa nepriradila" : "fotiek sa nepriradilo"}: <span className="mute">{unused.slice(0, 6).map(baseName).join(", ")}{unused.length > 6 ? "…" : ""}</span></>}</p>}
           <ul className="pp-pre">{pre.map((p) => { const m = matches.get(p.row); return (
